@@ -433,9 +433,17 @@ function status_class(int $code): string
 // Accounts live in config.php next to this file (see config.example.php):
 //     $AUTH_USERS = ['alice' => '<password hash>'];
 // Hashes from `htpasswd -nB alice` (bcrypt) or `openssl passwd -6` (SHA-512 crypt) both work.
-$AUTH_USERS = [];
+$AUTH_USERS  = [];
+$configError = null;
 if (is_file(__DIR__ . '/config.php')) {
-    require __DIR__ . '/config.php';
+    if (is_readable(__DIR__ . '/config.php')) {
+        require __DIR__ . '/config.php';
+    } else {
+        // Fail closed with an explanation, instead of PHP's fatal error.
+        $configError = 'config.php exists, but PHP can\'t read it (PHP runs as user id '
+                     . (function_exists('posix_geteuid') ? posix_geteuid() : 'unknown')
+                     . '). Make it readable by that user, e.g. chown it to that user, or chmod 644.';
+    }
 }
 $AUTH_USERS = array_filter(
     is_array($AUTH_USERS) ? $AUTH_USERS : [],
@@ -557,7 +565,7 @@ if ($serverUser !== null) {
     }
 }
 
-$needsSetup = REQUIRE_AUTH && $authUser === null && !$AUTH_USERS;   // no way to sign in configured
+$needsSetup = REQUIRE_AUTH && $authUser === null && (!$AUTH_USERS || $configError !== null);   // no way to sign in
 $needsLogin = REQUIRE_AUTH && $authUser === null && !$needsSetup;
 if ($needsSetup) {
     http_response_code(500);
@@ -769,10 +777,14 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
 
 <?php if ($needsSetup): ?>
   <div class="card setup">
-    <h2 class="setup-title">Configuration error: no sign-in set up</h2>
+    <h2 class="setup-title">Configuration error: <?= $configError ? 'can\'t read config.php' : 'no sign-in set up' ?></h2>
+    <?php if ($configError): ?>
+      <p><strong><?= h($configError) ?></strong> Nothing has been fetched.</p>
+    <?php else: ?>
     <p>This page fetches URLs from your server for anyone who can use it. So it can't be used as an
        open proxy, it only runs for signed-in users, and <strong>no accounts are configured</strong>.
        Nothing has been fetched.</p>
+    <?php endif; ?>
 
     <h3>1. Make a password hash</h3>
     <p>On the server, either of these prints a hash (the first prints <code>name:hash</code>):</p>
