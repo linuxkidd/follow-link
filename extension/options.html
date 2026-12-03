@@ -27,6 +27,9 @@
   #status { font-size: 13px; min-height: 20px; margin-top: 8px; }  /* reserved space: messages don't change the height */
   #status.ok { color: var(--ok); } #status.err { color: var(--err); }
   code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 14px 0 0; padding: 8px 12px 12px; }
+  legend { font-weight: 600; padding: 0 4px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 </style>
 </head>
 <body>
@@ -37,6 +40,22 @@
     <label for="server">Follow Link page URL</label>
     <input id="server" type="url" placeholder="https://example.com/follow/" required autocomplete="off" spellcheck="false">
     <div class="hint">The address of your self-hosted <code>index.php</code>. The link is sent as <code>?url=…</code>.</div>
+
+    <fieldset>
+      <legend>Sign-in (optional)</legend>
+      <div class="pair">
+        <div>
+          <label for="user">Username</label>
+          <input id="user" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="pass">Password</label>
+          <input id="pass" type="password" autocomplete="new-password">
+        </div>
+      </div>
+      <div class="hint">For a page protected by HTTP authentication. Sent only to the address above, and stored
+        unencrypted on this device only (not synced). Leave the username empty to turn this off.</div>
+    </fieldset>
     <div class="row">
       <button type="submit">Save</button>
       <button type="button" class="ghost" id="test">Test</button>

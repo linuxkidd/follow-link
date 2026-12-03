@@ -66,3 +66,53 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
   chrome.tabs.create(props);
 });
+
+// ---------------------------------------------------------------------------
+// HTTP authentication (basic/digest) for the Follow Link server
+// ---------------------------------------------------------------------------
+// When the server asks for credentials, answer with the saved username/password instead of
+// showing the browser's login prompt. Only requests under the saved server URL get them, and
+// only once per request: if they're rejected, the browser's own prompt appears as usual.
+// Needs host permission for the server, which the options page requests when credentials are saved.
+
+const triedAuth = new Set();
+
+async function credentialsFor(details) {
+  if (details.isProxy || triedAuth.has(details.requestId)) return null;
+
+  const [{ serverUrl }, { authUser, authPass }] = await Promise.all([
+    chrome.storage.sync.get('serverUrl'),
+    chrome.storage.local.get(['authUser', 'authPass']),
+  ]);
+  if (!serverUrl || !authUser) return null;
+
+  let prefix;
+  try {
+    const u = new URL(serverUrl);
+    prefix = u.origin + u.pathname.replace(/[^/]*$/, ''); // directory of the page, e.g. https://host/follow/
+  } catch {
+    return null;
+  }
+  if (!details.url.startsWith(prefix)) return null;
+
+  triedAuth.add(details.requestId);
+  setTimeout(() => triedAuth.delete(details.requestId), 60000);
+  return { username: authUser, password: authPass || '' };
+}
+
+const AUTH_FILTER = { urls: ['http://*/*', 'https://*/*'] };
+try {
+  // Chrome (and newer Firefox): asynchronous reply through a callback.
+  chrome.webRequest.onAuthRequired.addListener((details, callback) => {
+    credentialsFor(details)
+      .then((c) => callback(c ? { authCredentials: c } : {}))
+      .catch(() => callback({}));
+  }, AUTH_FILTER, ['asyncBlocking']);
+} catch {
+  // Firefox without 'asyncBlocking': a blocking listener may return a Promise instead.
+  chrome.webRequest.onAuthRequired.addListener(
+    (details) => credentialsFor(details).then((c) => (c ? { authCredentials: c } : {})).catch(() => ({})),
+    AUTH_FILTER,
+    ['blocking'],
+  );
+}

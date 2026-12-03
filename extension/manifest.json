@@ -2,12 +2,23 @@
   "manifest_version": 3,
   "name": "Follow Link",
   "short_name": "Follow Link",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Right-click any link to trace its redirects with your self-hosted Follow Link page.",
-  "permissions": ["contextMenus", "storage"],
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "webRequest",
+    "webRequestAuthProvider"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background.js",
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
   "options_ui": {
     "page": "options.html",

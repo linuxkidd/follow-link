@@ -1,0 +1,15 @@
+# Follow Link behind HTTP basic authentication: per-directory .htaccess (Apache)
+#
+# Use this when you can't edit the main Apache config (shared hosting, for example).
+# Copy it into the folder holding index.php and rename it to ".htaccess".
+# The server must allow it:  AllowOverride AuthConfig Indexes  (or All) for that directory.
+#
+# Create the password file OUTSIDE the web root, so it can't be downloaded:
+#   htpasswd -c -B /home/you/htpasswd-follow alice
+
+AuthType Basic
+AuthName "Follow Link"
+AuthUserFile "/home/you/htpasswd-follow"
+Require valid-user
+
+DirectoryIndex index.php

@@ -1,4 +1,6 @@
-const input = document.getElementById('server');
+const server = document.getElementById('server');
+const user = document.getElementById('user');
+const pass = document.getElementById('pass');
 const status = document.getElementById('status');
 
 function show(msg, cls) {
@@ -22,25 +24,56 @@ function normalize(value) {
   }
 }
 
-chrome.storage.sync.get('serverUrl').then(({ serverUrl }) => {
-  if (serverUrl) input.value = serverUrl;
-  else show('Set your server address to enable the menu item.', 'err');
-});
+/** Host permission pattern for the server (match patterns can't include a port). */
+function originPattern(url) {
+  const u = new URL(url);
+  return u.protocol + '//' + u.hostname + '/*';
+}
 
-document.getElementById('form').addEventListener('submit', async (e) => {
+Promise.all([chrome.storage.sync.get('serverUrl'), chrome.storage.local.get(['authUser', 'authPass'])])
+  .then(([{ serverUrl }, { authUser, authPass }]) => {
+    if (serverUrl) server.value = serverUrl;
+    else show('Set your server address to enable the menu item.', 'err');
+    if (authUser) user.value = authUser;
+    if (authPass) pass.value = authPass;
+  });
+
+document.getElementById('form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const url = normalize(input.value);
+  const url = normalize(server.value);
   if (!url) {
     show('Enter an http:// or https:// address.', 'err');
     return;
   }
-  input.value = url;
-  await chrome.storage.sync.set({ serverUrl: url });
-  show('Saved.', 'ok');
+  server.value = url;
+  const authUser = user.value.trim();
+  const authPass = pass.value;
+
+  // permissions.request must be called straight from the click, before any await.
+  const pattern = originPattern(url);
+  const permission = authUser ? chrome.permissions.request({ origins: [pattern] }) : Promise.resolve(true);
+
+  permission
+    .then(async (granted) => {
+      await chrome.storage.sync.set({ serverUrl: url });
+      if (authUser) {
+        await chrome.storage.local.set({ authUser, authPass });
+      } else {
+        await chrome.storage.local.remove(['authUser', 'authPass']);
+      }
+      if (!granted) {
+        show('Saved, but sign-in needs access to ' + new URL(url).hostname + '. Save again and allow it.', 'err');
+      } else if (authUser && url.startsWith('http:')) {
+        show('Saved. Warning: the password is sent unencrypted over http://.', 'err');
+      } else {
+        show('Saved.', 'ok');
+      }
+    })
+    .catch((err) => show('Could not save: ' + err.message, 'err'));
 });
 
 document.getElementById('test').addEventListener('click', () => {
-  const url = normalize(input.value);
+  const url = normalize(server.value);
   if (!url) {
     show('Enter an http:// or https:// address.', 'err');
     return;

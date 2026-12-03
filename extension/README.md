@@ -18,6 +18,20 @@ The options page opens automatically on install. Enter the address of your Follo
 page, e.g. `https://example.com/follow/`, and click **Save**. **Test** opens it with a sample link.
 If no address is set, using the menu item opens the settings instead.
 
+### Sign-in (optional)
+
+If your Follow Link page is protected by HTTP authentication (see `server-config/` in the
+repository root for nginx and Apache examples), enter the username and password under
+**Sign-in**. The extension then answers the server's login request itself, so no prompt appears.
+
+- The browser asks you to allow access to your server's host the first time you save credentials.
+  That's the only site the extension gets access to, and it's what lets it answer the login request.
+- Credentials are sent only to addresses under the saved page URL, and only once per request.
+  If they're wrong, the browser's normal login prompt appears.
+- The password is stored unencrypted in the extension's local storage on this device. It is not
+  synced. Use a password that is only for this page, and use `https://`.
+- Leave the username empty and save to remove stored credentials.
+
 To reopen settings later:
 - Chrome: puzzle-piece icon → ⋮ next to Follow Link → Options
 - Firefox: `about:addons` → Follow Link → Preferences
@@ -38,9 +52,11 @@ To reopen settings later:
 ## Permissions
 
 - `contextMenus`: add the right-click entry
-- `storage`: remember your server address (synced with your browser account)
+- `storage`: remember your server address (synced with your browser account) and sign-in (this device only)
+- `webRequest`, `webRequestAuthProvider`: answer your server's login request with the saved credentials
+- Access to your server's host: requested only when you save a username. Without it, nothing is intercepted.
 
-The extension reads no page content and has no host permissions. It only opens a tab.
+The extension reads no page content. Apart from your own server, it only opens tabs.
 
 ## Releasing
 

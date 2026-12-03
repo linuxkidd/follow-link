@@ -49,7 +49,18 @@ The server makes requests on behalf of whoever uses the page, so by default it r
 any hop whose host resolves to a private, loopback, link-local or reserved address, and
 pins the checked addresses into curl so DNS can't change between the check and the request.
 Only `http` and `https` are followed. If the page is reachable from the internet, consider
-putting it behind HTTP auth or a rate limit so it isn't used as an open proxy.
+putting it behind HTTP auth (see below) or a rate limit so it isn't used as an open proxy.
+
+## Requiring a password
+
+`server-config/` has tested examples for putting the page behind HTTP basic authentication:
+
+- `nginx.conf`: a `location` block for nginx + php-fpm, plus an optional rate limit
+- `apache.conf`: a `<Directory>` block for the main Apache config
+- `htaccess.example`: a per-folder `.htaccess` for hosts where you can't edit the Apache config
+
+Each file explains how to create the password file. The browser extension can store the
+username and password so you aren't prompted each time (see `extension/README.md`).
 
 ## License
 
