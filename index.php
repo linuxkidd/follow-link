@@ -15,8 +15,14 @@ const HOP_TIMEOUT           = 10;       // seconds, per hop (total)
 const MAX_BODY_BYTES        = 262144;   // bytes of body read per hop (for <meta refresh> detection)
 const FOLLOW_META_REFRESH   = true;     // also follow Refresh headers and <meta http-equiv="refresh">
 const ALLOW_PRIVATE_TARGETS = false;    // allow requests to localhost / LAN / link-local addresses
-const REQUIRE_AUTH          = true;     // refuse to run unless the web server put HTTP auth in front of this page
-                                        // (set false only if access is restricted another way: VPN, IP allow-list)
+const REQUIRE_AUTH          = true;     // require sign-in (accounts in config.php) or web-server auth (REMOTE_USER);
+                                        // set false only if access is restricted another way (VPN, IP allow-list)
+const TRUST_REMOTE_USER     = false;    // also accept a login done by the web server (REMOTE_USER). Turn on ONLY
+                                        // if the server itself checks passwords for this page: with nginx,
+                                        // $remote_user is whatever name the browser sends unless auth_basic is on.
+const LOGIN_REMEMBER_DAYS   = 30;       // "Keep me signed in" lifetime
+const LOGIN_SESSION_HOURS   = 12;       // sign-in lifetime otherwise (cookie also ends when the browser closes)
+const LOGIN_COOKIE          = 'followlink_auth';
 const USER_AGENT            = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
 
 // Link-wrapper pages that show a "you are leaving this site" page (sent on by JavaScript)
@@ -422,26 +428,138 @@ function status_class(int $code): string
 }
 
 // ---------------------------------------------------------------------------
-// Authentication check
+// Sign-in
 // ---------------------------------------------------------------------------
+// Accounts live in config.php next to this file (see config.example.php):
+//     $AUTH_USERS = ['alice' => '<password hash>'];
+// Hashes from `htpasswd -nB alice` (bcrypt) or `openssl passwd -6` (SHA-512 crypt) both work.
+$AUTH_USERS = [];
+if (is_file(__DIR__ . '/config.php')) {
+    require __DIR__ . '/config.php';
+}
+$AUTH_USERS = array_filter(
+    is_array($AUTH_USERS) ? $AUTH_USERS : [],
+    fn($hash, $user) => is_string($user) && $user !== '' && is_string($hash) && $hash !== '',
+    ARRAY_FILTER_USE_BOTH
+);
+
 /**
- * True when this request came through web-server authentication. Apache sets REMOTE_USER;
- * PHP fills PHP_AUTH_USER from the Authorization header (nginx + php-fpm passes it as
- * HTTP_AUTHORIZATION). This catches a missing or misplaced auth config. It is not itself
- * access control: the web server's auth is what keeps strangers out.
+ * A login done by the web server (Apache auth, or nginx auth_basic with
+ * `fastcgi_param REMOTE_USER $remote_user;`), used only when TRUST_REMOTE_USER is on.
+ * Off by default: nginx fills $remote_user from the browser's Authorization header even
+ * where auth_basic isn't checking it, so a misplaced config line would let anyone in.
+ * PHP_AUTH_USER is never trusted, for the same reason.
  */
-function request_is_authenticated(): bool
+function server_auth_user(): ?string
 {
-    foreach (['REMOTE_USER', 'REDIRECT_REMOTE_USER', 'PHP_AUTH_USER', 'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $k) {
-        if (!empty($_SERVER[$k])) {
-            return true;
+    if (!TRUST_REMOTE_USER) {
+        return null;
+    }
+    foreach (['REMOTE_USER', 'REDIRECT_REMOTE_USER'] as $k) {
+        if (isset($_SERVER[$k]) && is_string($_SERVER[$k]) && $_SERVER[$k] !== '') {
+            return $_SERVER[$k];
         }
     }
-    return false;
+    return null;
 }
 
-$authMissing = REQUIRE_AUTH && !request_is_authenticated();
-if ($authMissing) {
+function is_https(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || ($_SERVER['REQUEST_SCHEME'] ?? '') === 'https'
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+/** The cookie is scoped to this page's directory, e.g. /follow/. */
+function cookie_path(): string
+{
+    $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    return rtrim($dir, '/') . '/';
+}
+
+function b64url(string $s): string
+{
+    return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+}
+
+/**
+ * Login token: base64url(user).expiry.hmac. The HMAC key is the user's password hash, which
+ * never leaves the server, so changing a password signs that user out everywhere.
+ */
+function login_token(string $user, int $expires, string $hash): string
+{
+    $payload = b64url($user) . '.' . $expires;
+    return $payload . '.' . hash_hmac('sha256', $payload, $hash);
+}
+
+function cookie_user(array $users): ?string
+{
+    $c = $_COOKIE[LOGIN_COOKIE] ?? null;
+    if (!is_string($c) || substr_count($c, '.') !== 2) {
+        return null;
+    }
+    [$u64, $exp, $mac] = explode('.', $c);
+    $user = base64_decode(strtr($u64, '-_', '+/'), true);
+    if ($user === false || !isset($users[$user]) || !ctype_digit($exp) || (int) $exp < time()) {
+        return null;
+    }
+    return hash_equals(hash_hmac('sha256', $u64 . '.' . $exp, $users[$user]), $mac) ? $user : null;
+}
+
+function set_login_cookie(string $value, int $expires): void
+{
+    setcookie(LOGIN_COOKIE, $value, [
+        'expires'  => $expires,
+        'path'     => cookie_path(),
+        'secure'   => is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',   // still sent when a link or the extension opens this page
+    ]);
+}
+
+/** After a POST, reload the same address (keeping ?url=…) with a GET. */
+function redirect_to_self(): void
+{
+    header('Location: ' . ($_SERVER['REQUEST_URI'] ?? './'), true, 303);
+    exit;
+}
+
+$authUser   = null;     // who is signed in
+$authVia    = null;     // 'server' or 'login'
+$loginError = null;
+$serverUser = server_auth_user();
+
+if ($serverUser !== null) {
+    $authUser = $serverUser;
+    $authVia  = 'server';
+} elseif (REQUIRE_AUTH && $AUTH_USERS) {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        if (isset($_POST['logout'])) {
+            set_login_cookie('', 1);
+            redirect_to_self();
+        }
+        $user = isset($_POST['username']) && is_string($_POST['username']) ? trim($_POST['username']) : '';
+        $pass = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+        // Verify against a dummy hash for unknown users, so response time doesn't reveal valid names.
+        $hash = $AUTH_USERS[$user] ?? '$2y$10$uHUa9kkYZ1fVfaIzvkbo3.Uv9z/l1/KqyGLhWckIq148L3NPRRRDm';
+        if (password_verify($pass, $hash) && isset($AUTH_USERS[$user])) {
+            $remember = !empty($_POST['remember']);
+            $expires  = time() + ($remember ? LOGIN_REMEMBER_DAYS * 86400 : LOGIN_SESSION_HOURS * 3600);
+            set_login_cookie(login_token($user, $expires, $hash), $remember ? $expires : 0);
+            redirect_to_self();
+        }
+        sleep(1);   // slow down password guessing
+        $loginError = 'Wrong username or password.';
+    }
+    if (($u = cookie_user($AUTH_USERS)) !== null) {
+        $authUser = $u;
+        $authVia  = 'login';
+    }
+}
+
+$needsSetup = REQUIRE_AUTH && $authUser === null && !$AUTH_USERS;   // no way to sign in configured
+$needsLogin = REQUIRE_AUTH && $authUser === null && !$needsSetup;
+if ($needsSetup) {
     http_response_code(500);
 }
 
@@ -452,7 +570,7 @@ $input = isset($_GET['url']) && is_string($_GET['url']) ? trim($_GET['url']) : '
 $hops  = [];
 $error = null;
 
-if ($input !== '' && !$authMissing) {
+if ($input !== '' && ($authUser !== null || !REQUIRE_AUTH)) {   // signed out: fetch nothing
     set_time_limit(MAX_HOPS * (HOP_TIMEOUT + 2) + 10);
 
     $share = curl_share_init();                           // cookies persist across hops,
@@ -549,10 +667,10 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
   main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 20px; }
-  form { display: flex; gap: 8px; }
-  input[type=text] { flex: 1; min-width: 0; padding: 10px 12px; font: 14px var(--mono);
+  form.search { display: flex; gap: 8px; }
+  input[type=text], input[type=password] { flex: 1; min-width: 0; padding: 10px 12px; font: 14px var(--mono);
          border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); }
-  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input[type=text]:focus, input[type=password]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
            font-weight: 600; cursor: pointer; font-size: 14px; }
   button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); padding: 6px 12px; }
@@ -608,6 +726,19 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
   .copied { color: var(--s2); font-size: 13px; opacity: 0; transition: opacity .2s; }
   .copied.show { opacity: 1; }
   .summary { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .account { float: right; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  .account form { display: inline; }
+  button.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 400; font-size: 13px; }
+  button.link:hover { text-decoration: underline; }
+  .login { max-width: 380px; padding: 6px 22px 22px; }
+  .login h2 { color: var(--fg); text-transform: none; letter-spacing: 0; font-size: 18px; margin: 16px 0 6px; }
+  .login label { font-size: 13px; color: var(--fg); font-weight: 600; margin: 14px 0 6px; }
+  .login input[type=text], .login input[type=password] { width: 100%; }
+  .login label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; color: var(--muted); }
+  .login button[type=submit] { margin-top: 16px; width: 100%; }
+  .login .pending { font-size: 13px; color: var(--muted); margin: 4px 0; word-break: break-all; }
+  .login .pending code { font-family: var(--mono); }
+  .login-err { color: var(--s4); font-size: 13px; margin: 12px 0 0; }
   .setup { padding: 4px 20px 16px; border-left: 4px solid var(--s4); }
   .setup .setup-title { color: var(--s4); text-transform: none; letter-spacing: 0; font-size: 17px; margin: 14px 0 8px; }
   .setup h3 { font-size: 14px; margin: 18px 0 4px; }
@@ -625,41 +756,61 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
 </head>
 <body>
 <main>
+  <?php if ($authUser !== null): ?>
+  <div class="account">
+    Signed in as <strong><?= h($authUser) ?></strong>
+    <?php if ($authVia === 'login'): ?>
+      <form method="post" action=""><button type="submit" name="logout" value="1" class="link">Sign out</button></form>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
   <h1>Follow Link</h1>
   <p class="sub">Trace a URL through every redirect to its final destination.</p>
 
-<?php if ($authMissing): ?>
+<?php if ($needsSetup): ?>
   <div class="card setup">
-    <h2 class="setup-title">Configuration error: authentication required</h2>
-    <p>This page fetches URLs from your server for anyone who can reach it. So it can't be used
-       as an open proxy, it only runs behind HTTP authentication, and <strong>none was detected
-       on this request</strong>. Nothing has been fetched.</p>
+    <h2 class="setup-title">Configuration error: no sign-in set up</h2>
+    <p>This page fetches URLs from your server for anyone who can use it. So it can't be used as an
+       open proxy, it only runs for signed-in users, and <strong>no accounts are configured</strong>.
+       Nothing has been fetched.</p>
 
-    <h3>nginx</h3>
-    <p>Add to the <code>location</code> that serves this page, then <code>nginx -t</code> and reload:</p>
-<pre>location ^~ <?= h(rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/follow/index.php'), '/')) ?>/ {
-    auth_basic           "Follow Link";
-    auth_basic_user_file /etc/nginx/htpasswd-follow;
-    # ... existing index / php-fpm settings ...
-}</pre>
-    <p>Create the password file: <code>printf 'alice:%s\n' "$(openssl passwd -apr1)" | sudo tee /etc/nginx/htpasswd-follow</code></p>
+    <h3>1. Make a password hash</h3>
+    <p>On the server, either of these prints a hash (the first prints <code>name:hash</code>):</p>
+<pre>htpasswd -nB alice
+openssl passwd -6</pre>
 
-    <h3>Apache</h3>
-    <p>In the site config (or a <code>.htaccess</code> next to <code>index.php</code>):</p>
-<pre>AuthType Basic
-AuthName "Follow Link"
-AuthUserFile /etc/httpd/htpasswd-follow
-Require valid-user</pre>
-    <p>Create the password file: <code>sudo htpasswd -c -B /etc/httpd/htpasswd-follow alice</code></p>
+    <h3>2. Create <code>config.php</code> next to <code>index.php</code></h3>
+<pre>&lt;?php
+$AUTH_USERS = [
+    'alice' =&gt; '$2y$05$…paste the hash here…',
+];</pre>
+    <p>Keep the single quotes: the hash contains <code>$</code> signs. Add one line per user.</p>
 
-    <p class="setup-foot">Full, tested examples: <a href="https://github.com/linuxkidd/follow-link/tree/main/server-config"
-       target="_blank" rel="noopener noreferrer">server-config/</a> in the project repository.
-       Already set up and still seeing this? Your server isn't passing the login on to PHP. For Apache with
-       php-fpm, add <code>CGIPassAuth On</code>. If access is already limited another way (VPN, IP allow-list),
-       set <code>REQUIRE_AUTH</code> to <code>false</code> at the top of <code>index.php</code>.</p>
+    <p class="setup-foot">Alternatively, protect this page with your web server's own authentication, pass the
+       login on as <code>REMOTE_USER</code>, and set <code>TRUST_REMOTE_USER</code> to <code>true</code>. If
+       access is already limited another way (VPN, IP allow-list), set <code>REQUIRE_AUTH</code> to
+       <code>false</code> at the top of <code>index.php</code>. Examples:
+       <a href="https://github.com/linuxkidd/follow-link/tree/main/server-config" target="_blank"
+          rel="noopener noreferrer">server-config/</a>.</p>
   </div>
+<?php elseif ($needsLogin): ?>
+  <form method="post" action="" class="card login">
+    <h2>Sign in</h2>
+    <?php if ($input !== ''): ?>
+      <p class="pending">You'll be taken to the trace of <code><?= h($input) ?></code> after signing in.</p>
+    <?php endif; ?>
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
+           spellcheck="false" required autofocus value="<?= h(isset($_POST['username']) && is_string($_POST['username']) ? $_POST['username'] : '') ?>">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <label class="check"><input type="checkbox" name="remember" value="1" checked>
+      Keep me signed in for <?= LOGIN_REMEMBER_DAYS ?> days</label>
+    <?php if ($loginError): ?><p class="login-err" role="alert"><?= h($loginError) ?></p><?php endif; ?>
+    <button type="submit">Sign in</button>
+  </form>
 <?php else: ?>
-  <form method="get" action="">
+  <form method="get" action="" class="search">
     <input type="text" name="url" value="<?= h($input) ?>" placeholder="https://example.com/some/short/link"
            autofocus autocomplete="off" spellcheck="false" aria-label="URL to follow">
     <button type="submit">Follow</button>

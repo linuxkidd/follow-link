@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Follow Link",
   "short_name": "Follow Link",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Right-click any link to trace its redirects with your self-hosted Follow Link page.",
   "permissions": [
     "contextMenus",

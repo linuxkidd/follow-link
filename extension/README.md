@@ -20,7 +20,10 @@ If no address is set, using the menu item opens the settings instead.
 
 ### Sign-in (optional)
 
-If your Follow Link page is protected by HTTP authentication (see `server-config/` in the
+**Using the Follow Link page's own sign-in form?** You don't need this. Sign in once in the
+browser (tick "Keep me signed in"), and pages the extension opens use that same sign-in.
+
+If your Follow Link page is instead protected by web-server HTTP authentication (see `server-config/` in the
 repository root for nginx and Apache examples), enter the username and password under
 **Sign-in**. The extension then answers the server's login request itself, so no prompt appears.
 

@@ -9,14 +9,15 @@ with its HTTP status code, then gives the final URL as a clickable link and as r
 
 ## Install
 
-Copy `index.php` into any directory served by PHP (Apache + mod_php, nginx + php-fpm, …).
+Copy `index.php` into any directory served by PHP (Apache + mod_php, nginx + php-fpm, …),
+then create `config.php` next to it with at least one account (see [Sign-in](#sign-in)).
 
 Quick local test:
 
     php -S 127.0.0.1:8080
 
-then open http://127.0.0.1:8080/ in a browser. The built-in server has no authentication, so for
-local testing set `REQUIRE_AUTH` to `false` first (see below).
+then open http://127.0.0.1:8080/ in a browser (with a `config.php`, or `REQUIRE_AUTH` set to
+`false` for a quick look).
 
 Results are linkable: `index.php?url=https://example.com/short` runs the trace directly.
 
@@ -43,7 +44,9 @@ Constants at the top of `index.php`:
 | `FOLLOW_META_REFRESH` | true | Follow Refresh headers and meta refresh tags |
 | `ALLOW_PRIVATE_TARGETS` | false | Allow requests to localhost, LAN, link-local and cloud metadata addresses |
 | `USER_AGENT` | Firefox UA | Some redirectors behave differently for non-browser agents |
-| `REQUIRE_AUTH` | true | Show a configuration error, and fetch nothing, unless the web server authenticated the request |
+| `REQUIRE_AUTH` | true | Require sign-in. Without any accounts configured, show a setup error and fetch nothing |
+| `TRUST_REMOTE_USER` | false | Also accept a login done by the web server (`REMOTE_USER`); see below |
+| `LOGIN_REMEMBER_DAYS` / `LOGIN_SESSION_HOURS` | 30 / 12 | How long a sign-in lasts with and without "Keep me signed in" |
 
 ## Security notes
 
@@ -53,22 +56,45 @@ pins the checked addresses into curl so DNS can't change between the check and t
 Only `http` and `https` are followed. If the page is reachable from the internet, consider
 putting it behind HTTP auth (see below) or a rate limit so it isn't used as an open proxy.
 
-## Requiring a password
+## Sign-in
 
-By default the page refuses to run without HTTP authentication in front of it. Instead of the
-form it shows a configuration error with setup instructions. The check looks for the login the
-web server passes to PHP (`REMOTE_USER`, `PHP_AUTH_USER` or the `Authorization` header). It catches
-a missing or misplaced config, but the web server's auth is what actually keeps people out. If
-access is already restricted another way (VPN, IP allow-list), set `REQUIRE_AUTH` to `false`.
+The page shows its own sign-in form (password managers fill it) and fetches nothing for
+anyone who isn't signed in. Accounts live in `config.php` next to `index.php`. Copy
+`config.example.php` and add a line per user:
 
-`server-config/` has tested examples for putting the page behind HTTP basic authentication:
+```php
+<?php
+$AUTH_USERS = [
+    'alice' => '$2y$05$...',   // single quotes: the hash contains $ signs
+];
+```
 
-- `nginx.conf`: a `location` block for nginx + php-fpm, plus an optional rate limit
-- `apache.conf`: a `<Directory>` block for the main Apache config
-- `htaccess.example`: a per-folder `.htaccess` for hosts where you can't edit the Apache config
+Make the hash on the server with `htpasswd -nB alice` (copy the part after `alice:`) or
+`openssl passwd -6`. No PHP command line is needed.
 
-Each file explains how to create the password file. The browser extension can store the
-username and password so you aren't prompted each time (see `extension/README.md`).
+- Signing in sets an HttpOnly, SameSite=Lax cookie scoped to the page's folder. "Keep me signed in"
+  makes it last `LOGIN_REMEMBER_DAYS`; otherwise it ends after `LOGIN_SESSION_HOURS` or when the
+  browser closes. The cookie is signed with the user's password hash, so changing a password signs
+  that user out everywhere.
+- Failed sign-ins wait one second before answering, to slow down guessing.
+- `config.php` is listed in `.gitignore`. Block direct downloads of it too (the `server-config/`
+  examples do), so the hashes stay private even if PHP ever stops running.
+- With no accounts configured, the page shows a configuration error with these steps.
+
+### Using the web server's login instead
+
+If you already protect the page with HTTP basic authentication, set `TRUST_REMOTE_USER` to `true`
+so Follow Link accepts the login the server passes as `REMOTE_USER`. `server-config/` has tested
+nginx, Apache and `.htaccess` examples.
+
+> **nginx warning:** pass `fastcgi_param REMOTE_USER $remote_user;` only in a location that also
+> has `auth_basic`. `$remote_user` is just the name in the browser's `Authorization` header,
+> whether or not nginx checked it. With `TRUST_REMOTE_USER` on and no `auth_basic`, anyone could
+> claim to be any user.
+
+The browser extension can answer this kind of login prompt for you (see `extension/README.md`).
+With the sign-in form you don't need that: sign in once in the browser, and pages the extension
+opens use the same cookie.
 
 ## License
 

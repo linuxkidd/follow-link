@@ -1,2 +1,3 @@
 # Packaged extension zips (rebuild with extension/build.sh)
 extension/dist/
+config.php

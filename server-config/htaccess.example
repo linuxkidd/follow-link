@@ -1,5 +1,8 @@
 # Follow Link behind HTTP basic authentication: per-directory .htaccess (Apache)
 #
+# Using Follow Link's own sign-in page instead? Keep only DirectoryIndex and the <Files> block.
+# Using this Apache auth? Set TRUST_REMOTE_USER to true in index.php.
+#
 # Use this when you can't edit the main Apache config (shared hosting, for example).
 # Copy it into the folder holding index.php and rename it to ".htaccess".
 # The server must allow it:  AllowOverride AuthConfig Indexes  (or All) for that directory.
@@ -13,3 +16,8 @@ AuthUserFile "/home/you/htpasswd-follow"
 Require valid-user
 
 DirectoryIndex index.php
+
+# Account hashes: never serve, even if PHP breaks
+<Files "config.php">
+    Require all denied
+</Files>
