@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Michael J. Kidd
+// SPDX-License-Identifier: AGPL-3.0-only
+//
 // Follow Link — context-menu entry that sends a link to a self-hosted Follow Link page.
 // Works in Chrome (service worker) and Firefox (event page); both expose the promise-based chrome.* API.
 

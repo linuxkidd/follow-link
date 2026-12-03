@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Michael J. Kidd
+# SPDX-License-Identifier: AGPL-3.0-only
+#
 # Package the extension for upload/sideloading: dist/followlink-<version>.zip
 # (the same zip works for the Chrome Web Store and addons.mozilla.org).
 set -e

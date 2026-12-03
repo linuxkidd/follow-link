@@ -98,4 +98,12 @@ opens use the same cookie.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright (c) 2026 Michael J. Kidd
+
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE).
+
+You may use, modify and share this software, including commercially. If you distribute it, or
+run a modified version as a service that others use over a network, you must make your complete
+source code available to those users under the same license.
+
+Versions published before this change were released under the MIT license.

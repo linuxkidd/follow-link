@@ -1,5 +1,8 @@
 <?php
 /**
+ * Copyright (c) 2026 Michael J. Kidd
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
  * followlink — follow a URL through every redirect and show each hop.
  *
  * Requirements: PHP 8.0+ with the curl extension.

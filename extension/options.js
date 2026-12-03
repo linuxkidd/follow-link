@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Michael J. Kidd
+// SPDX-License-Identifier: AGPL-3.0-only
+
 const server = document.getElementById('server');
 const user = document.getElementById('user');
 const pass = document.getElementById('pass');
