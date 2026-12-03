@@ -41,3 +41,12 @@ To reopen settings later:
 - `storage`: remember your server address (synced with your browser account)
 
 The extension reads no page content and has no host permissions. It only opens a tab.
+
+## Releasing
+
+1. Bump `"version"` in `manifest.json` and commit.
+2. Publish a GitHub release whose tag matches that version, e.g. `v1.1.0` or `1.1.0`.
+
+The **Build extension on release** workflow checks the tag against the manifest version,
+runs `build.sh`, and attaches `followlink-<version>.zip` to the release. That zip loads in
+Chrome and can be uploaded to addons.mozilla.org for Firefox signing.
