@@ -15,6 +15,8 @@ const HOP_TIMEOUT           = 10;       // seconds, per hop (total)
 const MAX_BODY_BYTES        = 262144;   // bytes of body read per hop (for <meta refresh> detection)
 const FOLLOW_META_REFRESH   = true;     // also follow Refresh headers and <meta http-equiv="refresh">
 const ALLOW_PRIVATE_TARGETS = false;    // allow requests to localhost / LAN / link-local addresses
+const REQUIRE_AUTH          = true;     // refuse to run unless the web server put HTTP auth in front of this page
+                                        // (set false only if access is restricted another way: VPN, IP allow-list)
 const USER_AGENT            = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
 
 // Link-wrapper pages that show a "you are leaving this site" page (sent on by JavaScript)
@@ -420,13 +422,37 @@ function status_class(int $code): string
 }
 
 // ---------------------------------------------------------------------------
+// Authentication check
+// ---------------------------------------------------------------------------
+/**
+ * True when this request came through web-server authentication. Apache sets REMOTE_USER;
+ * PHP fills PHP_AUTH_USER from the Authorization header (nginx + php-fpm passes it as
+ * HTTP_AUTHORIZATION). This catches a missing or misplaced auth config. It is not itself
+ * access control: the web server's auth is what keeps strangers out.
+ */
+function request_is_authenticated(): bool
+{
+    foreach (['REMOTE_USER', 'REDIRECT_REMOTE_USER', 'PHP_AUTH_USER', 'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $k) {
+        if (!empty($_SERVER[$k])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+$authMissing = REQUIRE_AUTH && !request_is_authenticated();
+if ($authMissing) {
+    http_response_code(500);
+}
+
+// ---------------------------------------------------------------------------
 // Follow the chain
 // ---------------------------------------------------------------------------
 $input = isset($_GET['url']) && is_string($_GET['url']) ? trim($_GET['url']) : '';
 $hops  = [];
 $error = null;
 
-if ($input !== '') {
+if ($input !== '' && !$authMissing) {
     set_time_limit(MAX_HOPS * (HOP_TIMEOUT + 2) + 10);
 
     $share = curl_share_init();                           // cookies persist across hops,
@@ -582,6 +608,15 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
   .copied { color: var(--s2); font-size: 13px; opacity: 0; transition: opacity .2s; }
   .copied.show { opacity: 1; }
   .summary { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .setup { padding: 4px 20px 16px; border-left: 4px solid var(--s4); }
+  .setup .setup-title { color: var(--s4); text-transform: none; letter-spacing: 0; font-size: 17px; margin: 14px 0 8px; }
+  .setup h3 { font-size: 14px; margin: 18px 0 4px; }
+  .setup p { margin: 6px 0; }
+  .setup pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+               font: 12.5px/1.5 var(--mono); overflow-x: auto; margin: 6px 0; }
+  .setup code { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+  .setup a { color: var(--accent); }
+  .setup-foot { color: var(--muted); font-size: 13px; margin-top: 16px !important; }
   @media (max-width: 560px) {
     ol.hops li { grid-template-columns: 26px 1fr; }
     ol.hops li .body { grid-column: 1 / -1; }
@@ -593,11 +628,43 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
   <h1>Follow Link</h1>
   <p class="sub">Trace a URL through every redirect to its final destination.</p>
 
+<?php if ($authMissing): ?>
+  <div class="card setup">
+    <h2 class="setup-title">Configuration error: authentication required</h2>
+    <p>This page fetches URLs from your server for anyone who can reach it. So it can't be used
+       as an open proxy, it only runs behind HTTP authentication, and <strong>none was detected
+       on this request</strong>. Nothing has been fetched.</p>
+
+    <h3>nginx</h3>
+    <p>Add to the <code>location</code> that serves this page, then <code>nginx -t</code> and reload:</p>
+<pre>location ^~ <?= h(rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/follow/index.php'), '/')) ?>/ {
+    auth_basic           "Follow Link";
+    auth_basic_user_file /etc/nginx/htpasswd-follow;
+    # ... existing index / php-fpm settings ...
+}</pre>
+    <p>Create the password file: <code>printf 'alice:%s\n' "$(openssl passwd -apr1)" | sudo tee /etc/nginx/htpasswd-follow</code></p>
+
+    <h3>Apache</h3>
+    <p>In the site config (or a <code>.htaccess</code> next to <code>index.php</code>):</p>
+<pre>AuthType Basic
+AuthName "Follow Link"
+AuthUserFile /etc/httpd/htpasswd-follow
+Require valid-user</pre>
+    <p>Create the password file: <code>sudo htpasswd -c -B /etc/httpd/htpasswd-follow alice</code></p>
+
+    <p class="setup-foot">Full, tested examples: <a href="https://github.com/linuxkidd/follow-link/tree/main/server-config"
+       target="_blank" rel="noopener noreferrer">server-config/</a> in the project repository.
+       Already set up and still seeing this? Your server isn't passing the login on to PHP. For Apache with
+       php-fpm, add <code>CGIPassAuth On</code>. If access is already limited another way (VPN, IP allow-list),
+       set <code>REQUIRE_AUTH</code> to <code>false</code> at the top of <code>index.php</code>.</p>
+  </div>
+<?php else: ?>
   <form method="get" action="">
     <input type="text" name="url" value="<?= h($input) ?>" placeholder="https://example.com/some/short/link"
            autofocus autocomplete="off" spellcheck="false" aria-label="URL to follow">
     <button type="submit">Follow</button>
   </form>
+<?php endif; ?>
 
 <?php if ($hops): ?>
   <?php if ($finalOk): ?>

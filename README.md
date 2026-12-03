@@ -15,7 +15,8 @@ Quick local test:
 
     php -S 127.0.0.1:8080
 
-then open http://127.0.0.1:8080/ in a browser.
+then open http://127.0.0.1:8080/ in a browser. The built-in server has no authentication, so for
+local testing set `REQUIRE_AUTH` to `false` first (see below).
 
 Results are linkable: `index.php?url=https://example.com/short` runs the trace directly.
 
@@ -42,6 +43,7 @@ Constants at the top of `index.php`:
 | `FOLLOW_META_REFRESH` | true | Follow Refresh headers and meta refresh tags |
 | `ALLOW_PRIVATE_TARGETS` | false | Allow requests to localhost, LAN, link-local and cloud metadata addresses |
 | `USER_AGENT` | Firefox UA | Some redirectors behave differently for non-browser agents |
+| `REQUIRE_AUTH` | true | Show a configuration error, and fetch nothing, unless the web server authenticated the request |
 
 ## Security notes
 
@@ -52,6 +54,12 @@ Only `http` and `https` are followed. If the page is reachable from the internet
 putting it behind HTTP auth (see below) or a rate limit so it isn't used as an open proxy.
 
 ## Requiring a password
+
+By default the page refuses to run without HTTP authentication in front of it. Instead of the
+form it shows a configuration error with setup instructions. The check looks for the login the
+web server passes to PHP (`REMOTE_USER`, `PHP_AUTH_USER` or the `Authorization` header). It catches
+a missing or misplaced config, but the web server's auth is what actually keeps people out. If
+access is already restricted another way (VPN, IP allow-list), set `REQUIRE_AUTH` to `false`.
 
 `server-config/` has tested examples for putting the page behind HTTP basic authentication:
 
