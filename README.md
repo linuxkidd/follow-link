@@ -1,4 +1,4 @@
-# followlink
+# follow-link
 
 A single-file PHP page that follows a URL through every redirect and shows each hop
 with its HTTP status code, then gives the final URL as a clickable link and as raw text.
