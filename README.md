@@ -50,3 +50,7 @@ any hop whose host resolves to a private, loopback, link-local or reserved addre
 pins the checked addresses into curl so DNS can't change between the check and the request.
 Only `http` and `https` are followed. If the page is reachable from the internet, consider
 putting it behind HTTP auth or a rate limit so it isn't used as an open proxy.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
