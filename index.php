@@ -569,6 +569,12 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
   a.qp:hover .k, a.qp:hover .v { color: var(--accent); }
   .frag { margin-top: 10px; display: flex; gap: 6px; font: 13px/1.4 var(--mono); }
   .frag .delim { padding-top: 4px; }
+  /* Hovering a piece lights it and every piece before it: the part of the URL its link opens. */
+  .breakdown a.lit { background: color-mix(in srgb, var(--accent) 14%, var(--card));
+                     border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+  .breakdown a.lit.cur { border-color: var(--accent); }
+  .breakdown .sep.lit, .breakdown .delim.lit { color: var(--accent); font-weight: 700; }
+  .breakdown a, .breakdown .sep, .breakdown .delim { transition: background-color .08s, border-color .08s, color .08s; }
   label { display: block; font-size: 12px; color: var(--muted); margin: 16px 0 6px; }
   textarea { width: 100%; min-height: 84px; resize: vertical; padding: 10px 12px; font: 13px/1.5 var(--mono);
              border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--fg); word-break: break-all; }
@@ -605,6 +611,7 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
 
     <?php if ($bd = url_breakdown($last['url'])): ?>
     <label>Breakdown — each piece opens the URL up to that point</label>
+    <div class="breakdown" id="breakdown">
     <div class="crumbs">
       <?= crumb($bd['origin']['href'], h($bd['origin']['label']), 'crumb origin') ?>
       <?php foreach ($bd['path'] as $seg): ?>
@@ -627,6 +634,7 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
     <?php if ($bd['fragment']): ?>
     <div class="frag"><span class="delim">#</span><?= crumb($bd['fragment']['href'], h($bd['fragment']['label']), 'qp', $bd['fragment']['label']) ?></div>
     <?php endif; ?>
+    </div>
     <?php endif; ?>
 
     <label for="raw">Raw URL — select any part to copy</label>
@@ -680,6 +688,32 @@ $totalTime = array_sum(array_map(fn($h) => $h['time'] ?? 0, $hops));
 <?php endif; ?>
 </main>
 <script>
+  // Breakdown: hovering (or keyboard-focusing) a piece highlights it and all earlier pieces.
+  (function () {
+    var bd = document.getElementById('breakdown');
+    if (!bd) return;
+    var els = bd.querySelectorAll('a.crumb, a.qp, .sep, .delim');   // document order
+    var step = 0;
+    els.forEach(function (el) {
+      // a separator belongs to the piece that follows it; each link ends a step
+      el.dataset.step = el.tagName === 'A' ? step++ : step;
+    });
+    function light(upTo) {
+      els.forEach(function (el) {
+        var s = +el.dataset.step;
+        el.classList.toggle('lit', upTo !== null && s <= upTo);
+        el.classList.toggle('cur', upTo !== null && s === upTo && el.tagName === 'A');
+      });
+    }
+    bd.querySelectorAll('a.crumb, a.qp').forEach(function (a) {
+      var s = +a.dataset.step;
+      a.addEventListener('mouseenter', function () { light(s); });
+      a.addEventListener('focus', function () { light(s); });
+      a.addEventListener('mouseleave', function () { light(null); });
+      a.addEventListener('blur', function () { light(null); });
+    });
+  })();
+
   (function () {
     var btn = document.getElementById('copy');
     if (!btn) return;
