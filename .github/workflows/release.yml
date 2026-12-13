@@ -151,16 +151,27 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           props="-PversionName=$VERSION -PversionCode=$CODE"
+          # Maven Central sometimes answers GitHub's shared runners with 429 Too Many Requests.
+          # Retry, a minute apart: what downloaded before the failure is kept, so later tries
+          # make fewer requests.
+          gradle() {
+            for try in 1 2 3; do
+              ./gradlew --no-daemon $props "$@" && return 0
+              [ "$try" -lt 3 ] || return 1
+              echo "::warning::Gradle failed (attempt $try of 3), retrying in 60 seconds."
+              sleep 60
+            done
+          }
           if [ -n "$KEYSTORE_BASE64" ]; then
             export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
-            ./gradlew --no-daemon $props assembleRelease
+            gradle assembleRelease
             rm -f "$ANDROID_KEYSTORE_FILE"
             apk="followlink-$VERSION.apk"
             cp app/build/outputs/apk/release/app-release.apk "$apk"
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so the APK is signed with a throwaway debug key. It installs, but can't update an APK from another release. See android/README.md."
-            ./gradlew --no-daemon $props assembleDebug
+            gradle assembleDebug
             apk="followlink-$VERSION-debug.apk"
             cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           fi
