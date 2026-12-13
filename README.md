@@ -96,6 +96,13 @@ The browser extension can answer this kind of login prompt for you (see `extensi
 With the sign-in form you don't need that: sign in once in the browser, and pages the extension
 opens use the same cookie.
 
+## Browser extension and Android app
+
+- `extension/`: a Chrome/Firefox extension that adds **Follow redirects** to the right-click
+  menu for links. See `extension/README.md`.
+- `android/`: an Android app that adds **Follow redirects** to the Share menu and opens the
+  trace in your default browser. See `android/README.md`.
+
 ## License
 
 Copyright (c) 2026 Michael J. Kidd

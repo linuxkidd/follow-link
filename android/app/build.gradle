@@ -1,0 +1,31 @@
+// Copyright (c) 2026 Michael J. Kidd
+// SPDX-License-Identifier: AGPL-3.0-only
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.linuxkidd.followlink'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.linuxkidd.followlink'
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

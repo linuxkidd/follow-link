@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#6EA0FF</color>
+    <color name="ok">#4CC38A</color>
+    <color name="err">#F07070</color>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 Michael J. Kidd
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="app_name">Follow Link</string>
+    <!-- Shown under the icon in the share sheet -->
+    <string name="share_label">Follow redirects</string>
+
+    <string name="help_intro">Sends links to your self-hosted Follow Link page, which follows every redirect and shows where the link really goes, without your phone visiting any of the hops.</string>
+    <string name="help_how_title">How to use it</string>
+    <string name="help_how">1. Enter the address of your Follow Link page below and tap Save.\n2. In your browser (or any app), open the Share menu on a page or a link.\n3. Choose Follow redirects. The trace opens in your default browser.\n\nIf the shared text contains more than one link, the first one is followed.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="server_label">Follow Link page URL</string>
+    <string name="server_hint">https://example.com/follow/</string>
+    <string name="server_help">The address of your self-hosted index.php. The shared link is sent to it as ?url=…</string>
+    <string name="save">Save</string>
+    <string name="test">Test</string>
+
+    <string name="help_signin_title">Signing in</string>
+    <string name="help_signin">The app stores no password. Sign in to your Follow Link page once in your default browser and tick \"Keep me signed in\": links the app opens use that browser\'s sign-in.</string>
+
+    <string name="about_title">About</string>
+    <string name="about">Source code, server setup and the browser extension:\nhttps://github.com/linuxkidd/follow-link\n\nLicensed under the GNU AGPL v3.0.</string>
+
+    <string name="status_unset">Set your server address so shared links can be followed.</string>
+    <string name="status_pending">Set your server address. The link you shared is followed as soon as you save.</string>
+    <string name="status_invalid">Enter an http:// or https:// address.</string>
+    <string name="status_saved">Saved.</string>
+    <string name="status_saved_http">Saved. Warning: http:// sends links (and your sign-in) unencrypted.</string>
+
+    <string name="no_link">Follow Link: no link found in the shared text.</string>
+    <string name="set_server_first">Follow Link: set your server address first.</string>
+    <string name="no_browser">No browser found to open the link.</string>
+</resources>

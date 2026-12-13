@@ -1,0 +1,5 @@
+// Copyright (c) 2026 Michael J. Kidd
+// SPDX-License-Identifier: AGPL-3.0-only
+plugins {
+    id 'com.android.application' version '9.5.3' apply false
+}

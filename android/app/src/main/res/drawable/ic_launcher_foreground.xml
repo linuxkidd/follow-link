@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three linked dots and an arrow, as in the browser extension's icon.
+     108dp canvas; the visible safe zone is the central 66dp (21..87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- connecting bar -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,51.5h34v5h-34z" />
+    <!-- dots -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,54m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M42,54m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,54m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <!-- arrow -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M60,44l8,-6l18,16l-18,16l-8,-6l8,-6h-6v-8h6z" />
+</vector>
