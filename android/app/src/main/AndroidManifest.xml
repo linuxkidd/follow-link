@@ -30,7 +30,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Share target: no UI of its own, hands the link to the browser and finishes. -->
+        <!-- Share target and text-selection menu entry: no UI of its own, hands the link to
+             the browser and finishes. Both show the activity's label, "Follow redirects". -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
@@ -41,6 +42,11 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>

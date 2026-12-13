@@ -4,7 +4,9 @@ Adds **Follow redirects** to Android's Share menu. Share a page or a link from y
 (or any app) and the app opens your self-hosted Follow Link page tracing it, in your default
 browser.
 
-- The first `http://` or `https://` URL in the shared text is followed, so shares like
+- It's also in the menu that appears when you select text, so a link written as plain text
+  (in a page, a message, a PDF) can be followed without copying it. On some phones it's under ⋮.
+- The first `http://` or `https://` URL in the shared or selected text is followed, so shares like
   "Page title https://…" work. Text like `host.tld/path` with no scheme is accepted too.
 - The trace opens in your **default browser** by package name, so an app that claims your
   server's domain can't take the link. With no default browser set, Android asks which to use.

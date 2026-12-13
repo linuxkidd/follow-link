@@ -8,7 +8,10 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
-/** Receives a shared link and opens the Follow Link page for it in the default browser. */
+/**
+ * Receives a link, from the Share menu or from the text-selection menu, and opens the Follow
+ * Link page for it in the default browser.
+ */
 public class ShareActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -18,9 +21,17 @@ public class ShareActivity extends Activity {
     }
 
     private void handle(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        if (intent == null) return;
+        CharSequence text;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        } else if (Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())) {
+            // Selected text. Finishing without a result leaves the selection unchanged.
+            text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
+        } else {
+            return;
+        }
 
-        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         String link = FollowLink.extractUrl(text == null ? null : text.toString());
         if (link == null) {
             Toast.makeText(this, R.string.no_link, Toast.LENGTH_LONG).show();

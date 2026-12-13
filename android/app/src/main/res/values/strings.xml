@@ -8,7 +8,7 @@
 
     <string name="help_intro">Sends links to your self-hosted Follow Link page, which follows every redirect and shows where the link really goes, without your phone visiting any of the hops.</string>
     <string name="help_how_title">How to use it</string>
-    <string name="help_how">1. Enter the address of your Follow Link page below and tap Save.\n2. In your browser (or any app), open the Share menu on a page or a link.\n3. Choose Follow redirects. The trace opens in your default browser.\n\nIf the shared text contains more than one link, the first one is followed.</string>
+    <string name="help_how">1. Enter the address of your Follow Link page below and tap Save.\n2. In your browser (or any app), open the Share menu on a page or a link.\n3. Choose Follow redirects. The trace opens in your default browser.\n\nYou can also select a link written as text, on a page or in any app, and choose Follow redirects from the menu that appears (it may be under ⋮). If the text contains more than one link, the first one is followed.</string>
 
     <string name="settings_title">Settings</string>
     <string name="server_label">Follow Link page URL</string>
@@ -29,7 +29,7 @@
     <string name="status_saved">Saved.</string>
     <string name="status_saved_http">Saved. Warning: http:// sends links (and your sign-in) unencrypted.</string>
 
-    <string name="no_link">Follow Link: no link found in the shared text.</string>
+    <string name="no_link">Follow Link: no link found in the text.</string>
     <string name="set_server_first">Follow Link: set your server address first.</string>
     <string name="no_browser">No browser found to open the link.</string>
 </resources>

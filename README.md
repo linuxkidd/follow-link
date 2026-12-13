@@ -100,8 +100,8 @@ opens use the same cookie.
 
 - `extension/`: a Chrome/Firefox extension that adds **Follow redirects** to the right-click
   menu for links. See `extension/README.md`.
-- `android/`: an Android app that adds **Follow redirects** to the Share menu and opens the
-  trace in your default browser. See `android/README.md`.
+- `android/`: an Android app that adds **Follow redirects** to the Share menu and the text
+  selection menu, and opens the trace in your default browser. See `android/README.md`.
 
 ## Releases
 
