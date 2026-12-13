@@ -66,6 +66,7 @@ The extension reads no page content. Apart from your own server, it only opens t
 1. Bump `"version"` in `manifest.json` and commit.
 2. Publish a GitHub release whose tag matches that version, e.g. `v1.1.0` or `1.1.0`.
 
-The **Build extension on release** workflow checks the tag against the manifest version,
-runs `build.sh`, and attaches `followlink-<version>.zip` to the release. That zip loads in
-Chrome and can be uploaded to addons.mozilla.org for Firefox signing.
+The **Build release files** workflow checks the tag against the manifest version, runs
+`build.sh`, and attaches `followlink-<version>.zip` to the release, along with the server zip
+and the Android APK. The extension zip loads in Chrome and can be uploaded to addons.mozilla.org
+for Firefox signing.

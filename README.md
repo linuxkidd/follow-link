@@ -103,6 +103,16 @@ opens use the same cookie.
 - `android/`: an Android app that adds **Follow redirects** to the Share menu and opens the
   trace in your default browser. See `android/README.md`.
 
+## Releases
+
+Publishing a GitHub release whose tag matches the extension version (e.g. `v1.3.0`, see
+`extension/README.md`) runs the **Build release files** workflow, which attaches:
+
+- `followlink-server-<version>.zip`: `index.php`, `config.example.php`, `server-config/`, this
+  README and the license, in a `follow-link/` folder
+- `followlink-<version>.zip`: the browser extension
+- `followlink-<version>.apk`: the Android app (needs signing secrets, see `android/README.md`)
+
 ## License
 
 Copyright (c) 2026 Michael J. Kidd

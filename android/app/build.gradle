@@ -12,8 +12,23 @@ android {
         applicationId 'com.linuxkidd.followlink'
         minSdk 23
         targetSdk 36
-        versionCode 1
-        versionName '1.0.0'
+        // CI passes the release tag's version: -PversionName=1.2.3 -PversionCode=10203
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName project.findProperty('versionName') ?: '1.0.0'
+    }
+
+    // Release signing, only when CI (or you) provides a keystore through the environment.
+    // Without it, assembleRelease produces an unsigned APK.
+    def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
@@ -21,6 +36,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keystore) signingConfig signingConfigs.release
         }
     }
 

@@ -36,3 +36,34 @@ your own key (`apksigner sign --ks my.jks app-release-unsigned.apk`) before inst
 build and a release build are signed with different keys, so uninstall one before installing the other.
 
 Requires Android 6.0 (API 23) or newer. No libraries, no permissions.
+
+## Releases
+
+Publishing a GitHub release attaches the APK to it (see the main README). The app's version
+comes from the tag: `v1.2.3` becomes versionName `1.2.3` and versionCode `10203`, so minor and
+patch numbers must stay below 100.
+
+Android only installs an update if it's signed with the same key as the installed app, so the
+workflow signs with a key you keep in the repository's secrets
+(**Settings → Secrets and variables → Actions**):
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The keystore file, base64-encoded: `base64 -w0 release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
+| `ANDROID_KEY_ALIAS` | The key's alias |
+| `ANDROID_KEY_PASSWORD` | The key's password, if different from the keystore password |
+
+Make the keystore once, and keep a backup somewhere safe. If you lose it, users have to
+uninstall the app before they can install a build signed with a new key:
+
+    keytool -genkeypair -keystore release.jks -alias followlink -keyalg RSA -keysize 4096 -validity 10000
+
+Without `ANDROID_KEYSTORE_BASE64` the workflow still attaches an APK, `followlink-<version>-debug.apk`,
+signed with a throwaway debug key and marked with a warning. It installs, but it can't update an
+install from any other release.
+
+To sign a local release build with the same key, set the same values as environment variables,
+with `ANDROID_KEYSTORE_FILE` holding the path to the `.jks` file in place of the base64 secret,
+then run `./gradlew assembleRelease`.
+
