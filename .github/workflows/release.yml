@@ -21,7 +21,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       code: ${{ steps.v.outputs.code }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check release tag matches extension version
         id: v
@@ -50,7 +50,7 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Build and attach server zip
         env:
@@ -68,7 +68,7 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Build zip
         id: build
@@ -80,9 +80,9 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" "${{ steps.build.outputs.zip }}" --clobber --repo "$GITHUB_REPOSITORY"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
 
       # Signs exactly the files in the zip as an unlisted add-on on addons.mozilla.org (not shown
       # in the public catalogue). Mozilla signs each version only once, and usually approves
@@ -102,7 +102,11 @@ jobs:
           out="$RUNNER_TEMP/signed"
           mkdir -p "$src" "$out"
           unzip -q "${{ steps.build.outputs.zip }}" -d "$src"
-          npx --yes web-ext@8 sign --channel unlisted --source-dir "$src" --artifacts-dir "$out" \
+          # Firefox ignores Chrome's background.service_worker (it runs background.scripts), so
+          # leave it out of the Firefox build.
+          jq 'del(.background.service_worker)' "$src/manifest.json" > "$src/manifest.tmp"
+          mv "$src/manifest.tmp" "$src/manifest.json"
+          npx --yes web-ext@10 sign --channel unlisted --source-dir "$src" --artifacts-dir "$out" \
             --approval-timeout 1800000
           xpi=$(find "$out" -name '*.xpi' | head -n 1)
           if [ -z "$xpi" ]; then
@@ -126,14 +130,12 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v5
 
       - name: Install Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null

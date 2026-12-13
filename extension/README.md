@@ -10,7 +10,7 @@ opens a new tab with your self-hosted Follow Link page tracing:
 So to follow the text shown on a link instead of where it points, highlight the text first,
 then right-click it.
 
-One codebase works in Chrome/Chromium/Edge and in Firefox 128+ (Manifest V3).
+One codebase works in Chrome/Chromium/Edge and in Firefox 140+ (Manifest V3).
 
 ## Settings
 

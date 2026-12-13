@@ -5,16 +5,16 @@ plugins {
 }
 
 android {
-    namespace 'com.linuxkidd.followlink'
-    compileSdk 36
+    namespace = 'com.linuxkidd.followlink'
+    compileSdk = 36
 
     defaultConfig {
-        applicationId 'com.linuxkidd.followlink'
-        minSdk 23
-        targetSdk 36
+        applicationId = 'com.linuxkidd.followlink'
+        minSdk = 23
+        targetSdk = 36
         // CI passes the release tag's version: -PversionName=1.2.3 -PversionCode=10203
-        versionCode((project.findProperty('versionCode') ?: '10400') as int)
-        versionName project.findProperty('versionName') ?: '1.4.0'
+        versionCode = (project.findProperty('versionCode') ?: '10400') as int
+        versionName = project.findProperty('versionName') ?: '1.4.0'
     }
 
     // Release signing, only when CI (or you) provides a keystore through the environment.
@@ -23,25 +23,25 @@ android {
     signingConfigs {
         if (keystore) {
             release {
-                storeFile file(keystore)
-                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('ANDROID_KEY_ALIAS')
-                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                storeFile = file(keystore)
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
             }
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-            if (keystore) signingConfig signingConfigs.release
+            if (keystore) signingConfig = signingConfigs.release
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
 }
