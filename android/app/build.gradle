@@ -13,8 +13,8 @@ android {
         minSdk 23
         targetSdk 36
         // CI passes the release tag's version: -PversionName=1.2.3 -PversionCode=10203
-        versionCode((project.findProperty('versionCode') ?: '1') as int)
-        versionName project.findProperty('versionName') ?: '1.0.0'
+        versionCode((project.findProperty('versionCode') ?: '10300') as int)
+        versionName project.findProperty('versionName') ?: '1.3.0'
     }
 
     // Release signing, only when CI (or you) provides a keystore through the environment.
