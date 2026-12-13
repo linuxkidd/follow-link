@@ -2,7 +2,9 @@ name: Build release files
 
 # Publishing a GitHub release (which creates its tag, e.g. v1.3.0) builds and attaches:
 #   followlink-server-<version>.zip     the PHP page and server config examples
-#   followlink-<version>.zip            the browser extension
+#   followlink-<version>.zip            the browser extension (Chrome "Load unpacked", or for stores)
+#   followlink-<version>.xpi            the extension signed by Mozilla for Firefox, if the
+#                                       AMO_JWT_ISSUER / AMO_JWT_SECRET secrets are set
 #   followlink-<version>.apk            the Android app (signed release build), or
 #   followlink-<version>-debug.apk      if the signing secrets aren't set
 on:
@@ -77,6 +79,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" "${{ steps.build.outputs.zip }}" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Signs exactly the files in the zip as an unlisted add-on on addons.mozilla.org (not shown
+      # in the public catalogue). Mozilla signs each version only once, and usually approves
+      # unlisted add-ons automatically within minutes.
+      - name: Sign for Firefox
+        id: sign
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::warning::AMO_JWT_ISSUER / AMO_JWT_SECRET are not set, so no signed Firefox .xpi is attached. See extension/README.md."
+            exit 0
+          fi
+          src="$RUNNER_TEMP/extension"
+          out="$RUNNER_TEMP/signed"
+          mkdir -p "$src" "$out"
+          unzip -q "${{ steps.build.outputs.zip }}" -d "$src"
+          npx --yes web-ext@8 sign --channel unlisted --source-dir "$src" --artifacts-dir "$out" \
+            --approval-timeout 1800000
+          xpi=$(find "$out" -name '*.xpi' | head -n 1)
+          if [ -z "$xpi" ]; then
+            echo "::error::web-ext finished without a signed .xpi."
+            exit 1
+          fi
+          cp "$xpi" "followlink-$VERSION.xpi"
+          echo "xpi=followlink-$VERSION.xpi" >> "$GITHUB_OUTPUT"
+
+      - name: Attach signed xpi to release
+        if: steps.sign.outputs.xpi != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "${{ steps.sign.outputs.xpi }}" --clobber --repo "$GITHUB_REPOSITORY"
 
   android:
     needs: version

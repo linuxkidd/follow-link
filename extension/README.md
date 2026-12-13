@@ -46,11 +46,13 @@ To reopen settings later:
 2. **Load unpacked** → choose this `extension/` folder.
 
 ### Firefox
+- **Easiest:** download `followlink-<version>.xpi` from the
+  [latest release](https://github.com/linuxkidd/follow-link/releases/latest), then open it in Firefox
+  (or drag it onto a Firefox window) and click **Add**. It's signed by Mozilla, so no settings change
+  is needed.
 - Quick test (removed on restart): `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → pick `manifest.json`.
-- Permanent: Release Firefox only installs signed add-ons. Run `./build.sh`, upload the zip at
-  https://addons.mozilla.org/developers/ as **"On your own"** (unlisted). Mozilla signs it
-  automatically and gives you an `.xpi` to install. Firefox Developer Edition / Nightly / ESR can
-  instead set `xpinstall.signatures.required` to `false` in `about:config` and install the zip directly.
+- Firefox Developer Edition / Nightly / ESR can instead set `xpinstall.signatures.required` to
+  `false` in `about:config` and install the zip directly.
 
 ## Permissions
 
@@ -68,5 +70,27 @@ The extension reads no page content. Apart from your own server, it only opens t
 
 The **Build release files** workflow checks the tag against the manifest version, runs
 `build.sh`, and attaches `followlink-<version>.zip` to the release, along with the server zip
-and the Android APK. The extension zip loads in Chrome and can be uploaded to addons.mozilla.org
-for Firefox signing.
+and the Android APK. The zip loads in Chrome with **Load unpacked**.
+
+### Firefox signing
+
+The workflow also submits the zip to addons.mozilla.org as an **unlisted** add-on (signed, but
+not shown in the public catalogue) and attaches the signed `followlink-<version>.xpi`. It needs
+two repository secrets (**Settings → Secrets and variables → Actions**), from
+https://addons.mozilla.org/developers/addon/api/key/ :
+
+| Secret | Value |
+|---|---|
+| `AMO_JWT_ISSUER` | JWT issuer, like `user:12345:67` |
+| `AMO_JWT_SECRET` | JWT secret |
+
+- Without them, the release still gets the zip and logs a warning that no `.xpi` was made.
+- Use the same Mozilla account that owns the add-on ID `followlink@self-hosted`, if you've
+  uploaded it by hand before. Another account gets a "duplicate add-on ID" error.
+- Mozilla signs each version only once, so a failed signing can't be retried by uploading the
+  same version again from a different build. Re-running the workflow is fine: if that version
+  was already signed, the job fails, and you can download the `.xpi` from your add-on's page
+  on addons.mozilla.org and attach it yourself.
+- Unlisted add-ons are usually approved automatically within minutes. The job waits up to
+  30 minutes; if Mozilla holds it for manual review, the job fails and the signed file appears
+  on addons.mozilla.org once approved.

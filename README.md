@@ -110,7 +110,9 @@ Publishing a GitHub release whose tag matches the extension version (e.g. `v1.3.
 
 - `followlink-server-<version>.zip`: `index.php`, `config.example.php`, `server-config/`, this
   README and the license, in a `follow-link/` folder
-- `followlink-<version>.zip`: the browser extension
+- `followlink-<version>.zip`: the browser extension (Chrome "Load unpacked")
+- `followlink-<version>.xpi`: the extension signed by Mozilla, which installs in Firefox with
+  one click (needs Mozilla API secrets, see `extension/README.md`)
 - `followlink-<version>.apk`: the Android app (needs signing secrets, see `android/README.md`)
 
 ## License
